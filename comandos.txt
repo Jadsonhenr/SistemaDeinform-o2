@@ -1,0 +1,18 @@
+# Adiciona o usuário ao grupo docker
+sudo usermod -aG docker $USER
+
+# Ativa o novo grupo na sessão atual
+newgrp docker
+
+
+docker compose up --build -d
+
+# 1. Converter TXT para CSV (se aplicável)
+docker compose exec web python backend/convert_txt_to_csv.py
+
+# 2. Ingerir a tabela de Servidores Ativos
+docker compose exec web python backend/import_data_servidores.py
+
+# 3. Ingerir a tabela de Servidores Aposentados
+docker compose exec web python backend/import_data_aposentados.py
+

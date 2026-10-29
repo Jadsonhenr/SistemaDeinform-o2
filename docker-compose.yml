@@ -1,54 +1,38 @@
-version: "3.9"
+version: '3.8'
 
 services:
-  db-server:
-    build: ./db
-    container_name: db-server
+  db:
+    image: postgres:16-alpine
+    container_name: servidores_db_container
+    restart: always
     environment:
-      POSTGRES_USER: servidores
-      POSTGRES_PASSWORD: servidores123
-      POSTGRES_DB: servidores_db
-    volumes:
-      - db_data:/var/lib/postgresql/data
+      POSTGRES_DB: ${DB_NAME:-servidores_db}
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASS:-postgres}
     ports:
-      - "5432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U servidores -d servidores_db"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - app-network
-    restart: unless-stopped
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
 
-  backend:
-    build: ./backend
-    container_name: backend
-    environment:
-      DATABASE_URL: postgresql://servidores:servidores123@db-server:5432/servidores_db
-    depends_on:
-      db-server:
-        condition: service_healthy
+  web:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: servidores_web_container
+    restart: always
     ports:
       - "5000:5000"
-    networks:
-      - app-network
-    restart: unless-stopped
-
-  frontend:
-    build: ./frontend
-    container_name: frontend
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-servidores_db}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASS: ${DB_PASS:-postgres}
+      DB_PORT: 5432
     depends_on:
-      - backend
-    ports:
-      - "8080:80"
-    networks:
-      - app-network
-    restart: unless-stopped
+      - db
+    volumes:
+      - ./data:/app/data
 
 volumes:
-  db_data:
-
-networks:
-  app-network:
-    driver: bridge
+  pgdata:

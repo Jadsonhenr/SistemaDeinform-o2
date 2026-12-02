@@ -8,11 +8,8 @@ from dotenv import load_dotenv
 BASE_DIR = pathlib.Path(__file__).resolve().parent.parent
 load_dotenv(dotenv_path=BASE_DIR / ".env")
 
-DB_HOST = os.getenv("DB_HOST", "localhost")
-DB_NAME = os.getenv("DB_NAME", "servidores_db")
-DB_USER = os.getenv("DB_USER", "postgres")
-DB_PASS = os.getenv("DB_PASS", "postgres")
-DB_PORT = os.getenv("DB_PORT", "5432")
+DATABASE_URL = os.getenv("DATABASE_URL")
+
 
 def parse_ddmmaaaa(val):
     """Converte datas no formato DDMMAAAA para YYYY-MM-DD do PostgreSQL"""
@@ -25,6 +22,7 @@ def parse_ddmmaaaa(val):
         year = val_str[4:8]
         return f"{year}-{month}-{day}"
     return None
+
 
 def clean_data(filepath):
     try:
@@ -69,18 +67,27 @@ def clean_data(filepath):
         )
         df['valor_do_rendimento_liquido'] = pd.to_numeric(df['valor_do_rendimento_liquido'], errors='coerce').fillna(0.0)
 
-    # Substitui NaNs por string vazia mantendo os zeros e strings normais intactas
     df.fillna('', inplace=True)
-
     return df
+
+
+def get_connection():
+    if DATABASE_URL:
+        return psycopg2.connect(DATABASE_URL)
+    return psycopg2.connect(
+        host=os.getenv("DB_HOST", "localhost"),
+        dbname=os.getenv("DB_NAME", "servidores_db"),
+        user=os.getenv("DB_USER", "postgres"),
+        password=os.getenv("DB_PASS", "postgres"),
+        port=os.getenv("DB_PORT", "5432")
+    )
+
 
 def run_import(csv_filepath):
     print(f"Lendo o arquivo de dados em: {csv_filepath}")
     df = clean_data(csv_filepath)
-    
-    conn = psycopg2.connect(
-        host=DB_HOST, dbname=DB_NAME, user=DB_USER, password=DB_PASS, port=DB_PORT
-    )
+
+    conn = get_connection()
     cursor = conn.cursor()
 
     insert_query = """
@@ -124,6 +131,7 @@ def run_import(csv_filepath):
     cursor.close()
     conn.close()
     print("Importação concluída com sucesso!")
+
 
 if __name__ == "__main__":
     # csv_path = BASE_DIR / "data" / "teste_2025_aposentados.csv"

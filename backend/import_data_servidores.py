@@ -8,20 +8,15 @@ from dotenv import load_dotenv
 BASE_DIR = pathlib.Path(__file__).resolve().parent.parent
 load_dotenv(dotenv_path=BASE_DIR / ".env")
 
-DB_HOST = os.getenv("DB_HOST", "localhost")
-DB_NAME = os.getenv("DB_NAME", "servidores_db")
-DB_USER = os.getenv("DB_USER", "postgres")
-DB_PASS = os.getenv("DB_PASS", "postgres")
-DB_PORT = os.getenv("DB_PORT", "5432")
+DATABASE_URL = os.getenv("DATABASE_URL")
+
 
 def clean_data(filepath):
-    # Lê o CSV gerado sem cabeçalho e separado por ';'
     try:
         df = pd.read_csv(filepath, header=None, encoding='utf-8', sep=';', dtype=str)
     except (UnicodeDecodeError, pd.errors.ParserError):
         df = pd.read_csv(filepath, header=None, encoding='iso-8859-1', sep=';', dtype=str)
 
-    # Mapeamento posicional das 8 colunas do arquivo
     column_names = {
         0: 'nome',
         1: 'cpf',
@@ -34,7 +29,6 @@ def clean_data(filepath):
     }
     df.rename(columns=column_names, inplace=True)
 
-    # Tratamento do Valor Monetário (ex: "64.351,22" para float 64351.22)
     if 'valor_da_remuneracao' in df.columns:
         df['valor_da_remuneracao'] = (
             df['valor_da_remuneracao']
@@ -44,18 +38,27 @@ def clean_data(filepath):
         )
         df['valor_da_remuneracao'] = pd.to_numeric(df['valor_da_remuneracao'], errors='coerce').fillna(0.0)
 
-    # Preenche valores nulos com string vazia
     df.fillna('', inplace=True)
-
     return df
+
+
+def get_connection():
+    if DATABASE_URL:
+        return psycopg2.connect(DATABASE_URL)
+    return psycopg2.connect(
+        host=os.getenv("DB_HOST", "localhost"),
+        dbname=os.getenv("DB_NAME", "servidores_db"),
+        user=os.getenv("DB_USER", "postgres"),
+        password=os.getenv("DB_PASS", "postgres"),
+        port=os.getenv("DB_PORT", "5432")
+    )
+
 
 def run_import(csv_filepath):
     print(f"Lendo o arquivo de dados em: {csv_filepath}")
     df = clean_data(csv_filepath)
-    
-    conn = psycopg2.connect(
-        host=DB_HOST, dbname=DB_NAME, user=DB_USER, password=DB_PASS, port=DB_PORT
-    )
+
+    conn = get_connection()
     cursor = conn.cursor()
 
     insert_query = """
@@ -86,6 +89,7 @@ def run_import(csv_filepath):
     cursor.close()
     conn.close()
     print("Importação de servidores concluída com sucesso!")
+
 
 if __name__ == "__main__":
     # csv_path = BASE_DIR / "data" / "teste_2025_servidores.csv"

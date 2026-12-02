@@ -8,12 +8,21 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 from dotenv import load_dotenv
 
+# -----------------------------------------------------------------------------
+# CAMINHOS
+# -----------------------------------------------------------------------------
+# BASE_DIR aponta para a pasta onde o app.py está.
+# Se o seu app.py está em uma subpasta (ex: backend/app.py) e o frontend
+# está em ../frontend, troque para: pathlib.Path(__file__).resolve().parent.parent
 BASE_DIR = pathlib.Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 
+# Carrega .env apenas se existir (local). No Render, não existe e não faz nada.
 load_dotenv(dotenv_path=BASE_DIR / ".env")
 
-# Configura o Flask para servir os arquivos estáticos da pasta frontend
+# -----------------------------------------------------------------------------
+# APP FLASK
+# -----------------------------------------------------------------------------
 app = Flask(__name__, static_folder=str(FRONTEND_DIR), static_url_path='')
 
 limiter = Limiter(
@@ -23,11 +32,12 @@ limiter = Limiter(
     storage_uri="memory://"
 )
 
-DB_HOST = os.getenv("DB_HOST", "localhost")
-DB_NAME = os.getenv("DB_NAME", "servidores_db")
-DB_USER = os.getenv("DB_USER", "postgres")
-DB_PASS = os.getenv("DB_PASS", "postgres")
-DB_PORT = os.getenv("DB_PORT", "5432")
+# -----------------------------------------------------------------------------
+# CONEXÃO COM O BANCO
+# -----------------------------------------------------------------------------
+# No Render, use a variável DATABASE_URL (Connection String do Neon).
+# Localmente, se DATABASE_URL não existir, usa as variáveis DB_* do .env.
+DATABASE_URL = os.getenv("DATABASE_URL")
 
 ESTADOS_VALIDOS = {
     'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA',
@@ -35,31 +45,44 @@ ESTADOS_VALIDOS = {
     'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'
 }
 
+
 def get_db_connection():
+    # Produção (Render + Neon): usa a Connection String única
+    if DATABASE_URL:
+        return psycopg2.connect(
+            DATABASE_URL,
+            cursor_factory=RealDictCursor,
+            connect_timeout=5
+        )
+    # Desenvolvimento local: usa variáveis separadas do .env
     return psycopg2.connect(
-        host=DB_HOST,
-        dbname=DB_NAME,
-        user=DB_USER,
-        password=DB_PASS,
-        port=DB_PORT,
+        host=os.getenv("DB_HOST", "localhost"),
+        dbname=os.getenv("DB_NAME", "servidores_db"),
+        user=os.getenv("DB_USER", "postgres"),
+        password=os.getenv("DB_PASS", "postgres"),
+        port=os.getenv("DB_PORT", "5432"),
         cursor_factory=RealDictCursor,
         connect_timeout=5
     )
 
+
 # -----------------------------------------------------------------------------
-# ROTA DO FRONTEND (Servir o HTML principal)
+# ROTA DO FRONTEND
 # -----------------------------------------------------------------------------
 @app.route('/')
 def serve_index():
     return send_from_directory(str(FRONTEND_DIR), 'index.html')
 
+
 @app.errorhandler(404)
 def not_found(error):
     return jsonify({"error": "Página ou endpoint inexistente."}), 404
 
+
 @app.errorhandler(429)
 def ratelimit_handler(e):
     return jsonify({"error": "Excesso de requisições simultâneas."}), 429
+
 
 # -----------------------------------------------------------------------------
 # ENDPOINT: Servidores Ativos (`servidores`)
@@ -162,6 +185,7 @@ def buscar_servidores():
     except Exception as e:
         return jsonify({"error": f"Erro interno no servidor: {str(e)}"}), 500
 
+
 # -----------------------------------------------------------------------------
 # ENDPOINT: Servidores Aposentados (`servidores_aposentados`)
 # -----------------------------------------------------------------------------
@@ -261,5 +285,10 @@ def buscar_servidores_aposentados():
     except Exception as e:
         return jsonify({"error": f"Erro interno no servidor: {str(e)}"}), 500
 
+
+# -----------------------------------------------------------------------------
+# EXECUÇÃO LOCAL (no Render usaremos Gunicorn, não este bloco)
+# -----------------------------------------------------------------------------
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host='0.0.0.0', port=port, debug=True)

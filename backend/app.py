@@ -87,14 +87,17 @@ def ratelimit_handler(e):
 # -----------------------------------------------------------------------------
 # ENDPOINT: Servidores Ativos (`servidores`)
 # -----------------------------------------------------------------------------
+
 @app.route('/api/servidores', methods=['GET'])
 @limiter.limit("30 per minute")
 def buscar_servidores():
     nome = request.args.get('nome', '').strip()
+    cpf = request.args.get('cpf', '').strip()
+    codigo_carreira = request.args.get('codigo_carreira', '').strip()
     cargo = request.args.get('cargo', '').strip()
     uf = request.args.get('uf', '').strip().upper()
     orgao = request.args.get('orgao', '').strip()
-    similar = request.args.get('similar', '').strip()
+    mes_referencia = request.args.get('mes_referencia', '').strip()
 
     try:
         page = max(1, int(request.args.get('page', 1)))
@@ -110,39 +113,59 @@ def buscar_servidores():
     conditions = []
     params = []
 
-    if nome:
-        conditions.append("nome ILIKE %s")
-        params.append(f"%{nome}%")
+    filtros_texto = [
+        (nome, "nome"),
+        (cpf, "cpf"),
+        (codigo_carreira, "codigo_da_carreira"),
+        (cargo, "descricao_do_cargo_emprego"),
+        (orgao, "denominacao_do_orgao_de_atuacao"),
+        (mes_referencia, "mes_de_referencia"),
+    ]
 
-    if similar:
-        clean_similar = re.sub(r'[^a-zA-Z0-9%\s]', '', similar)
-        conditions.append("nome ILIKE %s")
-        params.append(f"%{clean_similar}%")
-
-    if cargo:
-        conditions.append("descricao_do_cargo_emprego ILIKE %s")
-        params.append(f"%{cargo}%")
+    for valor, coluna in filtros_texto:
+        if valor:
+            conditions.append(f"CAST({coluna} AS TEXT) ILIKE %s")
+            params.append(f"%{valor}%")
 
     if uf:
         conditions.append("uf_da_upag_de_vinculacao = %s")
         params.append(uf)
 
-    if orgao:
-        conditions.append("denominacao_do_orgao_de_atuacao ILIKE %s")
-        params.append(f"%{orgao}%")
+    for parametro, coluna in [
+        ("remuneracao_min", "valor_da_remuneracao"),
+        ("remuneracao_max", "valor_da_remuneracao"),
+    ]:
+        valor = request.args.get(parametro, '').strip()
+        if valor:
+            try:
+                numero = float(valor.replace(".", "").replace(",", "."))
+            except ValueError:
+                return jsonify({"error": f"Valor inválido para {parametro}."}), 400
 
-    where_clause = ""
-    if conditions:
-        where_clause = "WHERE " + " AND ".join(conditions)
+            operador = ">=" if parametro.endswith("_min") else "<="
+            conditions.append(f"{coluna} {operador} %s")
+            params.append(numero)
 
-    query_count = f"SELECT COUNT(*) as total FROM servidores {where_clause};"
+    where_clause = "WHERE " + " AND ".join(conditions) if conditions else ""
+
+    query_count = f"""
+        SELECT COUNT(*) AS total
+        FROM servidores
+        {where_clause};
+    """
+
     query_data = f"""
-        SELECT id, nome, cpf, codigo_da_carreira, 
-               descricao_do_cargo_emprego AS cargo, 
-               uf_da_upag_de_vinculacao AS uf, 
-               denominacao_do_orgao_de_atuacao AS orgao, 
-               mes_de_referencia, valor_da_remuneracao 
-        FROM servidores 
+        SELECT
+            id,
+            nome,
+            cpf,
+            codigo_da_carreira,
+            descricao_do_cargo_emprego AS cargo,
+            uf_da_upag_de_vinculacao AS uf,
+            denominacao_do_orgao_de_atuacao AS orgao,
+            mes_de_referencia,
+            valor_da_remuneracao
+        FROM servidores
         {where_clause}
         ORDER BY nome ASC
         LIMIT %s OFFSET %s;
@@ -155,18 +178,8 @@ def buscar_servidores():
         cursor.execute(query_count, tuple(params))
         total_records = cursor.fetchone()['total']
 
-        if total_records == 0:
-            cursor.close()
-            conn.close()
-            return jsonify({
-                "message": "Nenhum registro encontrado.",
-                "total": 0,
-                "page": page,
-                "data": []
-            }), 200
-
-        params_with_limits = params + [limit, offset]
-        cursor.execute(query_data, tuple(params_with_limits))
+        params_com_limites = params + [limit, offset]
+        cursor.execute(query_data, tuple(params_com_limites))
         results = cursor.fetchall()
 
         cursor.close()
@@ -181,7 +194,9 @@ def buscar_servidores():
         }), 200
 
     except psycopg2.OperationalError:
-        return jsonify({"error": "Tempo limite de conexão excedido ou banco indisponível."}), 504
+        return jsonify({
+            "error": "Tempo limite de conexão excedido ou banco indisponível."
+        }), 504
     except Exception as e:
         return jsonify({"error": f"Erro interno no servidor: {str(e)}"}), 500
 
@@ -189,15 +204,10 @@ def buscar_servidores():
 # -----------------------------------------------------------------------------
 # ENDPOINT: Servidores Aposentados (`servidores_aposentados`)
 # -----------------------------------------------------------------------------
+
 @app.route('/api/servidores-aposentados', methods=['GET'])
 @limiter.limit("30 per minute")
 def buscar_servidores_aposentados():
-    nome = request.args.get('nome', '').strip()
-    cargo = request.args.get('cargo', '').strip()
-    uf = request.args.get('uf', '').strip().upper()
-    orgao = request.args.get('orgao', '').strip()
-    similar = request.args.get('similar', '').strip()
-
     try:
         page = max(1, int(request.args.get('page', 1)))
         limit = min(100, max(1, int(request.args.get('limit', 20))))
@@ -205,44 +215,89 @@ def buscar_servidores_aposentados():
         return jsonify({"error": "Parâmetros 'page' ou 'limit' inválidos."}), 400
 
     offset = (page - 1) * limit
-
-    if uf and uf not in ESTADOS_VALIDOS:
-        return jsonify({"error": "UF inválida informada."}), 400
-
     conditions = []
     params = []
 
-    if nome:
-        conditions.append("nome ILIKE %s")
-        params.append(f"%{nome}%")
+    filtros_texto = [
+        ("nome", "nome"),
+        ("cpf", "cpf"),
+        ("matricula", "matricula_do_servidor"),
+        ("orgao", "nome_do_orgao"),
+        ("sigla_orgao", "sigla_do_orgao"),
+        ("codigo_orgao_superior", "codigo_do_orgao_superior"),
+        ("cargo", "cargo"),
+        ("classe", "classe"),
+        ("padrao", "padrao"),
+        ("referencia", "referencia"),
+        ("nivel", "nivel"),
+        ("tipo_aposentadoria", "tipo_de_aposentadoria"),
+        ("fundamentacao", "fundamentacao_da_inatividade"),
+        ("nome_diploma", "nome_diploma_legal"),
+        ("data_publicacao_diploma", "data_publicacao_do_diploma_legal"),
+        ("ocorrencia_ingresso", "ocorrencia_de_ingresso_no_servico_publico"),
+        ("data_ingresso", "data_de_ocorrencia_de_ingresso_no_servico_publico"),
+    ]
 
-    if similar:
-        clean_similar = re.sub(r'[^a-zA-Z0-9%\s]', '', similar)
-        conditions.append("nome ILIKE %s")
-        params.append(f"%{clean_similar}%")
+    for parametro, coluna in filtros_texto:
+        valor = request.args.get(parametro, '').strip()
+        if valor:
+            conditions.append(f"CAST({coluna} AS TEXT) ILIKE %s")
+            params.append(f"%{valor}%")
 
-    if cargo:
-        conditions.append("cargo ILIKE %s")
-        params.append(f"%{cargo}%")
-
+    uf = request.args.get('uf', '').strip().upper()
     if uf:
+        if uf not in ESTADOS_VALIDOS:
+            return jsonify({"error": "UF inválida informada."}), 400
         conditions.append("uf = %s")
         params.append(uf)
 
-    if orgao:
-        conditions.append("(nome_do_orgao ILIKE %s OR sigla_do_orgao ILIKE %s)")
-        params.extend([f"%{orgao}%", f"%{orgao}%"])
+    for parametro, coluna in [
+        ("rendimento_min", "valor_do_rendimento_liquido"),
+        ("rendimento_max", "valor_do_rendimento_liquido"),
+    ]:
+        valor = request.args.get(parametro, '').strip()
+        if valor:
+            try:
+                numero = float(valor.replace(".", "").replace(",", "."))
+            except ValueError:
+                return jsonify({"error": f"Valor inválido para {parametro}."}), 400
 
-    where_clause = ""
-    if conditions:
-        where_clause = "WHERE " + " AND ".join(conditions)
+            operador = ">=" if parametro.endswith("_min") else "<="
+            conditions.append(f"{coluna} {operador} %s")
+            params.append(numero)
 
-    query_count = f"SELECT COUNT(*) as total FROM servidores_aposentados {where_clause};"
+    where_clause = "WHERE " + " AND ".join(conditions) if conditions else ""
+
+    query_count = f"""
+        SELECT COUNT(*) AS total
+        FROM servidores_aposentados
+        {where_clause};
+    """
+
     query_data = f"""
-        SELECT id, nome, cpf, matricula_do_servidor, 
-               nome_do_orgao AS orgao, sigla_do_orgao, cargo, uf, 
-               valor_do_rendimento_liquido, tipo_de_aposentadoria, data_publicacao_do_diploma_legal 
-        FROM servidores_aposentados 
+        SELECT
+            id,
+            nome,
+            cpf,
+            matricula_do_servidor,
+            nome_do_orgao,
+            nome_do_orgao AS orgao,
+            sigla_do_orgao,
+            codigo_do_orgao_superior,
+            cargo,
+            classe,
+            padrao,
+            referencia,
+            nivel,
+            tipo_de_aposentadoria,
+            fundamentacao_da_inatividade,
+            nome_diploma_legal,
+            data_publicacao_do_diploma_legal,
+            ocorrencia_de_ingresso_no_servico_publico,
+            data_de_ocorrencia_de_ingresso_no_servico_publico,
+            valor_do_rendimento_liquido,
+            uf
+        FROM servidores_aposentados
         {where_clause}
         ORDER BY nome ASC
         LIMIT %s OFFSET %s;
@@ -255,18 +310,8 @@ def buscar_servidores_aposentados():
         cursor.execute(query_count, tuple(params))
         total_records = cursor.fetchone()['total']
 
-        if total_records == 0:
-            cursor.close()
-            conn.close()
-            return jsonify({
-                "message": "Nenhum registro encontrado.",
-                "total": 0,
-                "page": page,
-                "data": []
-            }), 200
-
-        params_with_limits = params + [limit, offset]
-        cursor.execute(query_data, tuple(params_with_limits))
+        params_com_limites = params + [limit, offset]
+        cursor.execute(query_data, tuple(params_com_limites))
         results = cursor.fetchall()
 
         cursor.close()
@@ -281,12 +326,13 @@ def buscar_servidores_aposentados():
         }), 200
 
     except psycopg2.OperationalError:
-        return jsonify({"error": "Tempo limite de conexão excedido ou banco indisponível."}), 504
+        return jsonify({
+            "error": "Tempo limite de conexão excedido ou banco indisponível."
+        }), 504
     except Exception as e:
         return jsonify({"error": f"Erro interno no servidor: {str(e)}"}), 500
 
 
-# -----------------------------------------------------------------------------
 # EXECUÇÃO LOCAL (no Render usaremos Gunicorn, não este bloco)
 # -----------------------------------------------------------------------------
 if __name__ == '__main__':

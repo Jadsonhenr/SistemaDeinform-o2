@@ -106,36 +106,21 @@ async function handleSearch(event) {
    ========================================================= */
 
 function getFilters() {
-
     const filters = {};
 
+    form.querySelectorAll("[data-api-filter]").forEach((element) => {
+        const value = element.value.trim();
+        if (value) {
+            filters[element.dataset.apiFilter] = value;
+        }
+    });
+
     const tipo = tipoSelect ? tipoSelect.value : "ativos";
+    if (tipo) filters.tipo = tipo;
+
     const nome = nomeInput.value.trim();
-    const cargo = cargoInput.value.trim();
-    const uf = ufInput.value.trim();
-    const orgao = orgaoInput.value.trim();
-
-    if (tipo) {
-        filters.tipo = tipo;
-    }
-    if (nome) {
-        filters.nome = nome;
-    }
-
-    if (cargo) {
-        filters.cargo = cargo;
-    }
-
-    if (uf) {
-        filters.uf = uf;
-    }
-
-    if (orgao) {
-        filters.orgao = orgao;
-    }
-
     if (similarCheckbox.checked && nome) {
-        filters.similar = true;
+        filters.similar = nome;
     }
 
     filters.limit = state.limit;
@@ -144,10 +129,20 @@ function getFilters() {
     return filters;
 }
 
+function updateFilterVisibility() {
+    const tipo = tipoSelect.value;
 
-/* =========================================================
-   REQUISIÇÃO À API
-   ========================================================= */
+    form.querySelectorAll("[data-situacao]").forEach((element) => {
+        const deveExibir = element.dataset.situacao === tipo;
+        element.classList.toggle("hidden", !deveExibir);
+
+        if (!deveExibir) {
+            element.querySelectorAll("input, select").forEach((input) => {
+                input.value = "";
+            });
+        }
+    });
+}
 
 async function performSearch() {
 
@@ -391,105 +386,87 @@ function renderResults() {
    ========================================================= */
 
 function createResultCard(server) {
-
-    const card =
-        document.createElement("article");
-
+    const card = document.createElement("article");
     card.className = "result-card";
 
-    const name =
-        getValue(
-            server,
-            [
-                "nome",
-                "Nome",
-                "name"
-            ]
-        ) || "Nome não informado";
+    const isRetired = state.filters.tipo === "aposentados";
 
-    const cargo =
-        getValue(
-            server,
-            [
-                "cargo",
-                "Cargo",
-                "cargo_nome",
-                "profissao",
-                "Profissão"
-            ]
-        ) || "Não informado";
+    const value = (key) => getValue(server, [key]) || "Não informado";
 
-    const uf =
-        getValue(
-            server,
-            [
-                "uf",
-                "UF",
-                "estado",
-                "Estado"
-            ]
-        ) || "Não informado";
+    const name = value("nome");
+    const cargo = value("cargo");
+    const orgao = value("orgao");
+    const uf = value("uf");
 
-    const orgao =
-        getValue(
-            server,
-            [
-                "orgao",
-                "Órgão",
-                "orgao_nome",
-                "orgao_exercicio"
-            ]
-        ) || "Não informado";
+    const remuneration = isRetired
+        ? formatCurrency(server.valor_do_rendimento_liquido)
+        : formatCurrency(server.valor_da_remuneracao);
 
-    const tipoServidor = server.tipo_de_aposentadoria ? "Aposentado" : "Ativo";
+    const status = isRetired ? "Aposentado" : "Ativo";
+
+    const summary = [
+        ["Cargo / Profissão", cargo],
+        ["Órgão", orgao],
+        [isRetired ? "Rendimento líquido" : "Remuneração", remuneration],
+        ["Situação", status]
+    ];
+
+    const details = isRetired
+        ? [
+            ["CPF", value("cpf")],
+            ["Matrícula", value("matricula_do_servidor")],
+            ["Órgão", value("nome_do_orgao")],
+            ["Sigla do órgão", value("sigla_do_orgao")],
+            ["Código do órgão superior", value("codigo_do_orgao_superior")],
+            ["Cargo", cargo],
+            ["Classe", value("classe")],
+            ["Padrão", value("padrao")],
+            ["Referência", value("referencia")],
+            ["Nível", value("nivel")],
+            ["Tipo de aposentadoria", value("tipo_de_aposentadoria")],
+            ["Fundamentação da inatividade", value("fundamentacao_da_inatividade")],
+            ["Nome do diploma legal", value("nome_diploma_legal")],
+            ["Data registrada no campo de publicação", value("data_publicacao_do_diploma_legal")],
+            ["Ocorrência de ingresso no serviço público", value("ocorrencia_de_ingresso_no_servico_publico")],
+            ["Data de ingresso no serviço público", value("data_de_ocorrencia_de_ingresso_no_servico_publico")],
+            ["Rendimento líquido", remuneration],
+            ["UF", uf]
+        ]
+        : [
+            ["CPF", value("cpf")],
+            ["Código da carreira", value("codigo_da_carreira")],
+            ["Cargo / Profissão", cargo],
+            ["Estado (UF)", uf],
+            ["Órgão", orgao],
+            ["Mês de referência", value("mes_de_referencia")],
+            ["Remuneração", remuneration]
+        ];
 
     card.innerHTML = `
-        <div class="result-name">
-            ${escapeHtml(name)}
-        </div>
+        <div class="result-name">${escapeHtml(name)}</div>
 
         <div class="result-grid">
-
-            <div class="result-item">
-                <span class="result-label">
-                    Cargo / Profissão
-                </span>
-
-                <span class="result-value">
-                    ${escapeHtml(cargo)}
-                </span>
-            </div>
-
-            <div class="result-item">
-                <span class="result-label">
-                    Estado
-                </span>
-
-                <span class="result-value">
-                    ${escapeHtml(uf)}
-                </span>
-            </div>
-
-            <div class="result-item">
-                <span class="result-label">
-                    Órgão
-                </span>
-
-                <span class="result-value">
-                    ${escapeHtml(orgao)}
-                </span>
-            </div>
-            <div class="result-item">
-                <span class="result-label">
-                    Tipo Servidor
-                </span>
-
-                <span class="result-value">
-                    ${escapeHtml(tipoServidor)}
-                </span>
-            </div>
-
+            ${summary.map(([label, content]) => `
+                <div class="result-item">
+                    <span class="result-label">${escapeHtml(label)}</span>
+                    <span class="result-value ${label === "Remuneração" || label === "Rendimento líquido" ? "result-money" : ""}">
+                        ${escapeHtml(content)}
+                    </span>
+                </div>
+            `).join("")}
         </div>
+
+        <details class="result-details">
+            <summary>Ver todos os dados do registro</summary>
+            <div class="result-detail-grid">
+                ${details.map(([label, content]) => `
+                    <div class="result-item">
+                        <span class="result-label">${escapeHtml(label)}</span>
+                        <span class="result-value">${escapeHtml(content)}</span>
+                    </div>
+                `).join("")}
+            </div>
+        </details>
     `;
 
     return card;
@@ -635,6 +612,11 @@ function handleSimilarChange() {
    ========================================================= */
 
 function clearSearch(event) {
+    form.querySelectorAll("[data-api-filter]").forEach((element) => {
+        element.value = "";
+    });
+
+
 
     if (event) {
         event.preventDefault();
@@ -655,6 +637,7 @@ function clearSearch(event) {
      */
     
     tipoSelect.value = "ativos";
+    updateFilterVisibility();
     nomeInput.value = "";
     cargoInput.value = "";
     ufInput.value = "";
@@ -788,6 +771,30 @@ function getValue(
 }
 
 
+function formatCurrency(value) {
+    if (value === null || value === undefined || value === "") {
+        return "Não informado";
+    }
+
+    let raw = String(value).trim().replace(/[R$\s]/g, "");
+
+    if (raw.includes(",")) {
+        raw = raw.replace(/\./g, "").replace(",", ".");
+    }
+
+    const number = Number(raw);
+
+    if (!Number.isFinite(number)) {
+        return String(value);
+    }
+
+    return new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL"
+    }).format(number);
+}
+
+
 function formatNumber(number) {
 
     return new Intl.NumberFormat(
@@ -807,3 +814,8 @@ function escapeHtml(value) {
         .replaceAll("'", "&#039;");
 
 }
+
+document.addEventListener("DOMContentLoaded", () => {
+    tipoSelect.addEventListener("change", updateFilterVisibility);
+    updateFilterVisibility();
+});

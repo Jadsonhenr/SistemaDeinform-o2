@@ -17,7 +17,7 @@
 
     <link
         rel="stylesheet"
-        href="css/style.css?v=2"
+        href="css/style.css?v=3"
     >
 </head>
 
@@ -150,7 +150,7 @@
 
                         <input
                             type="text"
-                            id="nome"
+                            id="nome" data-api-filter="nome"
                             name="nome"
                             placeholder="Digite o nome do servidor"
                         >
@@ -168,7 +168,7 @@
 
                         <input
                             type="text"
-                            id="cargo"
+                            id="cargo" data-api-filter="cargo"
                             name="cargo"
                             placeholder="Ex.: Analista"
                         >
@@ -178,14 +178,13 @@
 
                     <!-- UF -->
 
-                    <div class="field">
-
+                    <div class="field" data-situacao="ativos">
                         <label for="uf">
                             Estado (UF)
                         </label>
 
                         <select
-                            id="uf"
+                            id="uf" data-api-filter="uf"
                             name="uf"
                         >
 
@@ -236,12 +235,124 @@
 
                         <input
                             type="text"
-                            id="orgao"
+                            id="orgao" data-api-filter="orgao"
                             name="orgao"
                             placeholder="Digite o órgão"
                         >
 
                     </div>
+
+                    <!-- CPF: COMUM A ATIVOS E APOSENTADOS -->
+                    <div class="field">
+                        <label for="cpf">CPF</label>
+                        <input type="text" id="cpf" data-api-filter="cpf"
+                               placeholder="Digite o CPF">
+                    </div>
+
+                    <!-- FILTROS DE SERVIDORES ATIVOS -->
+                    <div class="field" data-situacao="ativos">
+                        <label for="codigo_carreira">Código da carreira</label>
+                        <input type="text" id="codigo_carreira"
+                               data-api-filter="codigo_carreira"
+                               placeholder="Código da carreira">
+                    </div>
+
+                    <div class="field" data-situacao="ativos">
+                        <label for="mes_referencia">Mês de referência</label>
+                        <input type="text" id="mes_referencia"
+                               data-api-filter="mes_referencia"
+                               placeholder="Ex.: 2026-10">
+                    </div>
+
+                    <!-- FILTROS DE APOSENTADOS -->
+                    <div class="field" data-situacao="aposentados">
+                        <label for="matricula">Matrícula</label>
+                        <input type="text" id="matricula"
+                               data-api-filter="matricula"
+                               placeholder="Matrícula do servidor">
+                    </div>
+
+                    <div class="field" data-situacao="aposentados">
+                        <label for="sigla_orgao">Sigla do órgão</label>
+                        <input type="text" id="sigla_orgao"
+                               data-api-filter="sigla_orgao"
+                               placeholder="Sigla">
+                    </div>
+
+                    <div class="field" data-situacao="aposentados">
+                        <label for="codigo_orgao_superior">Código do órgão superior</label>
+                        <input type="text" id="codigo_orgao_superior"
+                               data-api-filter="codigo_orgao_superior"
+                               placeholder="Código">
+                    </div>
+
+                    <div class="field" data-situacao="aposentados">
+                        <label for="classe">Classe</label>
+                        <input type="text" id="classe" data-api-filter="classe"
+                               placeholder="Classe">
+                    </div>
+
+                    <div class="field" data-situacao="aposentados">
+                        <label for="padrao">Padrão</label>
+                        <input type="text" id="padrao" data-api-filter="padrao"
+                               placeholder="Padrão">
+                    </div>
+
+                    <div class="field" data-situacao="aposentados">
+                        <label for="referencia">Referência</label>
+                        <input type="text" id="referencia"
+                               data-api-filter="referencia"
+                               placeholder="Referência">
+                    </div>
+
+                    <div class="field" data-situacao="aposentados">
+                        <label for="nivel">Nível</label>
+                        <input type="text" id="nivel" data-api-filter="nivel"
+                               placeholder="Nível">
+                    </div>
+
+                    <div class="field field-full" data-situacao="aposentados">
+                        <label for="tipo_aposentadoria">Tipo de aposentadoria</label>
+                        <input type="text" id="tipo_aposentadoria"
+                               data-api-filter="tipo_aposentadoria"
+                               placeholder="Tipo de aposentadoria">
+                    </div>
+
+                    <div class="field field-full" data-situacao="aposentados">
+                        <label for="fundamentacao">Fundamentação da inatividade</label>
+                        <input type="text" id="fundamentacao"
+                               data-api-filter="fundamentacao"
+                               placeholder="Fundamentação">
+                    </div>
+
+                    <div class="field field-full" data-situacao="aposentados">
+                        <label for="nome_diploma">Nome do diploma legal</label>
+                        <input type="text" id="nome_diploma"
+                               data-api-filter="nome_diploma"
+                               placeholder="Nome do diploma legal">
+                    </div>
+
+                    <div class="field" data-situacao="aposentados">
+                        <label for="data_publicacao_diploma">Data registrada no campo de publicação</label>
+                        <input type="text" id="data_publicacao_diploma"
+                               data-api-filter="data_publicacao_diploma"
+                               placeholder="Data">
+                    </div>
+
+                    <div class="field" data-situacao="aposentados">
+                        <label for="ocorrencia_ingresso">Ocorrência de ingresso</label>
+                        <input type="text" id="ocorrencia_ingresso"
+                               data-api-filter="ocorrencia_ingresso"
+                               placeholder="Ocorrência">
+                    </div>
+
+                    <div class="field" data-situacao="aposentados">
+                        <label for="data_ingresso">Data de ingresso</label>
+                        <input type="text" id="data_ingresso"
+                               data-api-filter="data_ingresso"
+                               placeholder="Data">
+                    </div>
+
 
                 </div>
 
@@ -418,7 +529,7 @@
 
 
     <script src="js/api.js?v=2"></script>
-    <script src="js/app.js?v=2"></script>
+    <script src="js/app.js?v=3"></script>
 
 </body>
 </html>

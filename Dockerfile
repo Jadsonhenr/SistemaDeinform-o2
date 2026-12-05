@@ -1,6 +1,5 @@
 FROM python:3.12-slim
 
-# Instala dependências do sistema necessárias para o psycopg2 e compilação
 RUN apt-get update && apt-get install -y \
     gcc \
     libpq-dev \
@@ -8,13 +7,11 @@ RUN apt-get update && apt-get install -y \
 
 WORKDIR /app
 
-# Copia e instala as dependências do Python
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copia o código do backend e do frontend
 COPY . .
 
-EXPOSE 5000
+EXPOSE 10000
 
-CMD ["python", "backend/app.py"]
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-10000} --workers 2 --threads 4 --timeout 120 backend.app:app"]

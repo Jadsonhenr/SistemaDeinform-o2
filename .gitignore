@@ -26,3 +26,5 @@ data/
 *.log
 
 notas.txt
+.neon
+node_modules/
